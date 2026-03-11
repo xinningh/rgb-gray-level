@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RGB Gray Level Analyzer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+
+    header {
+      text-align: center;
+      padding: 2rem 1rem 1rem;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    header p {
+      color: #888;
+      margin-top: 0.4rem;
+      font-size: 0.95rem;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1rem 1.5rem 3rem;
+    }
+
+    /* Upload area */
+    .upload-area {
+      border: 2px dashed #333;
+      border-radius: 12px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-bottom: 1.5rem;
+    }
+
+    .upload-area:hover, .upload-area.dragover {
+      border-color: #4a9eff;
+      background: rgba(74, 158, 255, 0.05);
+    }
+
+    .upload-area svg {
+      width: 48px;
+      height: 48px;
+      stroke: #555;
+      margin-bottom: 1rem;
+    }
+
+    .upload-area p {
+      font-size: 1rem;
+      color: #888;
+    }
+
+    .upload-area p span {
+      color: #4a9eff;
+      text-decoration: underline;
+    }
+
+    input[type="file"] { display: none; }
+
+    /* Canvases */
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    @media (max-width: 700px) {
+      .panels { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: #1a1a1a;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #aaa;
+      border-bottom: 1px solid #252525;
+    }
+
+    .panel canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: crosshair;
+    }
+
+    /* Info bar */
+    .info-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      background: #1a1a1a;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .info-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+    }
+
+    .info-item .label {
+      color: #888;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .color-swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      border: 2px solid #333;
+    }
+
+    .gray-swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      border: 2px solid #333;
+    }
+
+    .info-item .value {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.95rem;
+      color: #fff;
+    }
+
+    .separator {
+      width: 1px;
+      height: 28px;
+      background: #333;
+    }
+
+    /* Histogram */
+    .histogram-section {
+      background: #1a1a1a;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .histogram-section .panel-header {
+      border-bottom: 1px solid #252525;
+    }
+
+    .histogram-container {
+      padding: 1rem;
+    }
+
+    .histogram-container canvas {
+      width: 100%;
+      height: 200px;
+    }
+
+    /* Formula */
+    .formula {
+      text-align: center;
+      margin-bottom: 1.5rem;
+      padding: 0.75rem;
+      background: #1a1a1a;
+      border-radius: 12px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.85rem;
+      color: #aaa;
+    }
+
+    .formula strong { color: #fff; }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>RGB Gray Level Analyzer</h1>
+    <p>Upload an image to view RGB values and grayscale conversion</p>
+  </header>
+
+  <div class="container">
+    <!-- Upload -->
+    <div class="upload-area" id="uploadArea">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+      </svg>
+      <p>Drag &amp; drop an image here, or <span>browse</span></p>
+    </div>
+    <input type="file" id="fileInput" accept="image/*">
+
+    <!-- Formula -->
+    <div class="formula hidden" id="formula">
+      Gray Level = <strong>0.299</strong> &times; R + <strong>0.587</strong> &times; G + <strong>0.114</strong> &times; B &nbsp;(ITU-R BT.601)
+    </div>
+
+    <!-- Panels -->
+    <div class="panels hidden" id="panels">
+      <div class="panel">
+        <div class="panel-header">Original</div>
+        <canvas id="originalCanvas"></canvas>
+      </div>
+      <div class="panel">
+        <div class="panel-header">Grayscale</div>
+        <canvas id="grayCanvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Info bar -->
+    <div class="info-bar hidden" id="infoBar">
+      <div class="info-item">
+        <span class="label">Position</span>
+        <span class="value" id="posValue">—</span>
+      </div>
+      <div class="separator"></div>
+      <div class="info-item">
+        <div class="color-swatch" id="colorSwatch" style="background:#000"></div>
+        <div>
+          <div class="label">RGB</div>
+          <div class="value" id="rgbValue">—</div>
+        </div>
+      </div>
+      <div class="separator"></div>
+      <div class="info-item">
+        <div class="gray-swatch" id="graySwatch" style="background:#000"></div>
+        <div>
+          <div class="label">Gray Level</div>
+          <div class="value" id="grayValue">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Histogram -->
+    <div class="histogram-section hidden" id="histogramSection">
+      <div class="panel-header">Gray Level Histogram</div>
+      <div class="histogram-container">
+        <canvas id="histogramCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const originalCanvas = document.getElementById('originalCanvas');
+    const grayCanvas = document.getElementById('grayCanvas');
+    const histogramCanvas = document.getElementById('histogramCanvas');
+    const panels = document.getElementById('panels');
+    const infoBar = document.getElementById('infoBar');
+    const formula = document.getElementById('formula');
+    const histogramSection = document.getElementById('histogramSection');
+
+    let imageData = null;
+
+    // Upload handlers
+    uploadArea.addEventListener('click', () => fileInput.click());
+    uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+    uploadArea.addEventListener('drop', e => {
+      e.preventDefault();
+      uploadArea.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', e => {
+      if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    function handleFile(file) {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => processImage(img);
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function processImage(img) {
+      const w = img.naturalWidth;
+      const h = img.naturalHeight;
+
+      // Draw original
+      originalCanvas.width = w;
+      originalCanvas.height = h;
+      const ctxOrig = originalCanvas.getContext('2d');
+      ctxOrig.drawImage(img, 0, 0);
+      imageData = ctxOrig.getImageData(0, 0, w, h);
+
+      // Create grayscale
+      grayCanvas.width = w;
+      grayCanvas.height = h;
+      const ctxGray = grayCanvas.getContext('2d');
+      const grayImgData = ctxGray.createImageData(w, h);
+      const src = imageData.data;
+      const dst = grayImgData.data;
+      const histogram = new Uint32Array(256);
+
+      for (let i = 0; i < src.length; i += 4) {
+        const gray = Math.round(0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2]);
+        dst[i] = dst[i + 1] = dst[i + 2] = gray;
+        dst[i + 3] = src[i + 3];
+        histogram[gray]++;
+      }
+
+      ctxGray.putImageData(grayImgData, 0, 0);
+
+      // Show sections
+      panels.classList.remove('hidden');
+      infoBar.classList.remove('hidden');
+      formula.classList.remove('hidden');
+      histogramSection.classList.remove('hidden');
+
+      drawHistogram(histogram);
+    }
+
+    function drawHistogram(histogram) {
+      const canvas = histogramCanvas;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = 200 * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const cw = rect.width;
+      const ch = 200;
+      const max = Math.max(...histogram);
+      const barW = cw / 256;
+
+      ctx.clearRect(0, 0, cw, ch);
+
+      for (let i = 0; i < 256; i++) {
+        const barH = (histogram[i] / max) * (ch - 20);
+        const g = i;
+        ctx.fillStyle = `rgb(${g},${g},${g})`;
+        ctx.fillRect(i * barW, ch - barH, barW + 0.5, barH);
+      }
+
+      // Axis labels
+      ctx.fillStyle = '#666';
+      ctx.font = '11px -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('0', 2, ch - 2);
+      ctx.textAlign = 'right';
+      ctx.fillText('255', cw - 2, ch - 2);
+      ctx.textAlign = 'center';
+      ctx.fillText('Gray Level', cw / 2, ch - 2);
+    }
+
+    // Mouse tracking on both canvases
+    function getPixelInfo(e, canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = originalCanvas.width / rect.width;
+      const scaleY = originalCanvas.height / rect.height;
+      const x = Math.floor((e.clientX - rect.left) * scaleX);
+      const y = Math.floor((e.clientY - rect.top) * scaleY);
+      return { x, y };
+    }
+
+    function updateInfo(x, y) {
+      if (!imageData) return;
+      const w = imageData.width;
+      const h = imageData.height;
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+
+      const i = (y * w + x) * 4;
+      const r = imageData.data[i];
+      const g = imageData.data[i + 1];
+      const b = imageData.data[i + 2];
+      const gray = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+
+      document.getElementById('posValue').textContent = `(${x}, ${y})`;
+      document.getElementById('rgbValue').textContent = `${r}, ${g}, ${b}`;
+      document.getElementById('grayValue').textContent = `${gray}`;
+      document.getElementById('colorSwatch').style.background = `rgb(${r},${g},${b})`;
+      document.getElementById('graySwatch').style.background = `rgb(${gray},${gray},${gray})`;
+    }
+
+    originalCanvas.addEventListener('mousemove', e => {
+      const { x, y } = getPixelInfo(e, originalCanvas);
+      updateInfo(x, y);
+    });
+
+    grayCanvas.addEventListener('mousemove', e => {
+      const { x, y } = getPixelInfo(e, grayCanvas);
+      updateInfo(x, y);
+    });
+  </script>
+</body>
+</html>
